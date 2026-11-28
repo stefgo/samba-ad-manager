@@ -377,9 +377,17 @@ bundle without the backend, use `npm run preview -w server/frontend`.
   (`fix: Validate the settings before saving them`).
 - Release commits (`chore(release): x.y.z`) are exempt from commitlint; their body is the
   generated release notes.
-- Dependency updates come from Renovate as `ci(deps):` / `chore(deps):` commits on `dev`,
-  which release nothing. Its rules live in `stefgo/renovate-config` (preset `:react`), not
-  here; `.github/renovate.json5` only connects the repository.
+- Dependency updates come from Renovate as commits on `dev`. What reaches the running
+  system — npm `dependencies`, the base images of the shipped Dockerfiles, the lock file
+  refresh — is `fix(deps):`: with `bump: auto` a patch, and Renovate notes it in
+  `.release/next.md` itself. Everything else is `ci(deps):` / `chore(deps):` and releases
+  nothing. Its rules live in `stefgo/renovate-config` (preset `:react`), not here;
+  `.github/renovate.json5` only connects the repository.
+- Once a day, before Renovate, the same runner moves `main` to `dev` by fast forward — but
+  only while everything `dev` is ahead by are green commits of the bot. A commit of your
+  own on `dev` holds that, and every later update with it, until `dev` is merged by hand.
+  So `git pull` before working on either branch. It releases nothing, but the push to
+  `main` rebuilds the rolling `:main` image.
 - `.githooks/pre-push` allows pushing `main` and `dev` only; topic branches stay local.
 
 ## Versioning and Releases
