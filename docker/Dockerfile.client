@@ -3,13 +3,14 @@
 #
 #   COPY --from=ghcr.io/stefgo/sadm-client:latest /opt/sadm-client /opt/sadm-client
 #
-# What is in there: the Node runtime the agent was built for (bin/node), the agent and what
-# it depends on, a start script (bin/sadm-client) and a supervisord program
-# (supervisor.conf). What the target image has to bring: glibc and libstdc++ (any Debian
-# has them) and Samba's Python modules, which the agent reads the local database with.
+# What is in there: the Node runtime the agent was built for (bin/node) and the one library
+# it needs that a plain Debian does not have (lib/libatomic.so.1), the agent and what it
+# depends on, a start script (bin/sadm-client) and a supervisord program (supervisor.conf).
+# What the target image has to bring: glibc and libstdc++ (any Debian has them) and Samba's
+# Python modules, which the agent reads the local database with.
 
 # Builder Stage
-FROM node:22-bookworm AS builder
+FROM node:26-trixie AS builder
 
 WORKDIR /app
 
@@ -42,9 +43,11 @@ ARG APP_VERSION=unknown
 RUN echo "${APP_VERSION}" > client/dist/VERSION
 
 # Assembled where it will live, so the links inside node_modules point at the same places
-# there as here.
-RUN mkdir -p /opt/sadm-client/bin /opt/sadm-client/shared /opt/sadm-client/client && \
+# there as here. Where libatomic lies depends on the architecture; not found, the path is
+# empty and the copy fails. -L, so that the library arrives and not the link to it.
+RUN mkdir -p /opt/sadm-client/bin /opt/sadm-client/lib /opt/sadm-client/shared /opt/sadm-client/client && \
     cp /usr/local/bin/node /opt/sadm-client/bin/node && \
+    cp -L "$(ldconfig -p | awk '$1 == "libatomic.so.1" { print $NF; exit }')" /opt/sadm-client/lib/libatomic.so.1 && \
     cp package.json /opt/sadm-client/ && \
     cp -a node_modules /opt/sadm-client/node_modules && \
     cp shared/package.json /opt/sadm-client/shared/ && cp -a shared/dist /opt/sadm-client/shared/dist && \

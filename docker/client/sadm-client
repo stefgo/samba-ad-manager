@@ -12,4 +12,8 @@ set -e
 : "${SADM_CLIENT_CONFIG:=${SADM_CLIENT_DATA_DIR}/config.yaml}"
 export NODE_ENV SADM_CLIENT_DATA_DIR SADM_CLIENT_CONFIG
 
+# Node needs libatomic, which a plain Debian does not have. The directory holds nothing
+# else, because the path is passed on to what the agent runs as well.
+export LD_LIBRARY_PATH="/opt/sadm-client/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+
 exec /opt/sadm-client/bin/node /opt/sadm-client/client/dist/index.js "$@"

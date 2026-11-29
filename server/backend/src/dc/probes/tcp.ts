@@ -71,7 +71,7 @@ export function exchangeTcp(
         };
         socket.setTimeout(timeoutMs, () => fail(Object.assign(new Error("timed out"), { code: "ETIMEDOUT" })));
         socket.once("connect", () => socket.write(request));
-        socket.on("data", (chunk) => {
+        socket.on("data", (chunk: Buffer) => {
             received = Buffer.concat([received, chunk]);
             if (complete(received)) {
                 socket.destroy();

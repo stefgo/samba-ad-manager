@@ -15,3 +15,8 @@ Nothing inside an HTML comment is published.
 - Locked dependencies refreshed to the newest versions their ranges allow
 - `dotenv` 17.4.2 → 18.0.10
 - `@fastify/static` 10.1.12 → 11.0.0
+- `node` image 22 → 26
+
+The images are now built on Debian 13 (trixie). Node 26 needs `libatomic`, which the agent
+brings along: nothing has to be installed in a domain controller's image. An image that runs
+the agent's `bin/node` directly has to start it through `bin/sadm-client` instead.
