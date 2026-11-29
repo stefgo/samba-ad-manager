@@ -5,4 +5,21 @@
 {
     $schema: "https://docs.renovatebot.com/renovate-schema.json",
     extends: ["github>stefgo/renovate-config:react"],
+    packageRules: [
+        {
+            // The UI library's preset is built for Tailwind 3, and Tailwind 4 moves its
+            // PostCSS plugin into a package of its own: a migration, not an update. The
+            // library has to go first.
+            matchPackageNames: ["tailwindcss"],
+            allowedVersions: "<4",
+        },
+        {
+            // TypeScript 6 and later no longer load every @types package by themselves,
+            // so the tests of shared fail to compile without "types" in the tsconfig.
+            // Beyond 6.0, typescript-eslint declares typescript ">=4.8.4 <6.1.0" as its
+            // peer. Raise the bound once both are settled.
+            matchPackageNames: ["typescript"],
+            allowedVersions: "<6",
+        },
+    ],
 }
