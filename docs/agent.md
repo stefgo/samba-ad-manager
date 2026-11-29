@@ -57,6 +57,7 @@ COPY --from=ghcr.io/stefgo/sadm-client:latest /opt/sadm-client /opt/sadm-client
 |---|---|
 | `bin/sadm-client` | Starts the agent. `--version` says which one it is, without reading anything. |
 | `bin/node` | The Node runtime it was built for. Nothing has to be installed for it. |
+| `lib/` | `libatomic`, which Node needs and a plain Debian does not have. `bin/sadm-client` points Node at it, so start the agent through that. |
 | `supervisor.conf` | The agent as a program of supervisord. |
 | `client/`, `shared/`, `node_modules/` | The agent itself. |
 

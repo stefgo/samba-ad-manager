@@ -2,10 +2,10 @@
 # sources mounted over them by compose.dev.yaml, `npm run dev -w server/backend` as the
 # command there.
 #
-# The full bookworm image rather than a slim base: better-sqlite3 has no prebuilt binary for
+# The full Debian image rather than a slim base: better-sqlite3 has no prebuilt binary for
 # every platform and Node release, and the full image carries the compiler it then falls
 # back to.
-FROM node:26-bookworm
+FROM node:26-trixie
 
 # The server writes the address compose.dev.yaml's healthcheck asks only in a container --
 # see server/backend/src/core/HealthFile.ts.
