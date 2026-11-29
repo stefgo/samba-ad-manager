@@ -36,7 +36,7 @@ controller's image by being copied out of an image that carries it (`docker/Dock
 |---|---|
 | Backend | Node.js 22+, Fastify 5, SQLite (better-sqlite3), Pino, ldapts |
 | Frontend | React 19, Vite 7, TanStack Query 5, Zustand, Tailwind CSS 3, React Router 7 |
-| Client | Node.js 22, Fastify 5, ws, Pino — and Samba's own Python modules, through a helper script it runs |
+| Client | Node.js 22+, Fastify 5, ws, Pino — and Samba's own Python modules, through a helper script it runs |
 | Shared | TypeScript, Zod 4 |
 | Auth | JWT + optional OIDC |
 | DB Migrations | Umzug |
