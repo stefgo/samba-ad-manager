@@ -14,3 +14,4 @@ Nothing inside an HTML comment is published.
 
 - Locked dependencies refreshed to the newest versions their ranges allow
 - `dotenv` 17.4.2 → 18.0.10
+- `@fastify/static` 10.1.12 → 11.0.0
