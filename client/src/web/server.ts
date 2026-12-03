@@ -87,8 +87,9 @@ export async function startWebServer() {
 
     try {
         const port = config.listenPort;
-        await fastify.listen({ port, host: "0.0.0.0" });
-        logger.info({ ...routes }, `Agent web server listening on port ${port} (${config.tls ? "https" : "http"})`);
+        const host = config.listenHost ?? "0.0.0.0";
+        await fastify.listen({ port, host });
+        logger.info({ ...routes }, `Agent web server listening on ${host}:${port} (${config.tls ? "https" : "http"})`);
         // Logged after the "listening" line, where an operator is already looking. Only an
         // unregistered agent needs one: through the register page, or while the server has yet
         // to register it and no secret was given for that -- an agent that has one gets no

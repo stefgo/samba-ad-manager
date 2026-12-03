@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DbcheckReportSchema, DcLocalReportSchema } from "./agent.js";
+import { AgentConfigSchema, DbcheckReportSchema, DcLocalReportSchema } from "./agent.js";
 
 describe("DbcheckReportSchema", () => {
     const REPORT = { checkedAt: "2026-10-11T12:00:00Z", errors: 0, durationMs: 4200 };
@@ -39,5 +39,21 @@ describe("DcLocalReportSchema", () => {
     it("takes a process in a state this build has never heard of", () => {
         const processes = [{ name: "samba", state: "SOMETHING_NEW", pid: 12 }];
         expect(DcLocalReportSchema.safeParse({ collectedAt: "2026-10-11T12:00:00Z", processes }).success).toBe(true);
+    });
+});
+
+describe("AgentConfigSchema listenHost", () => {
+    it("is absent by default", () => {
+        expect(AgentConfigSchema.parse({}).listenHost).toBeUndefined();
+    });
+
+    it("takes an IPv4 or IPv6 address", () => {
+        expect(AgentConfigSchema.parse({ listenHost: "192.168.1.5" }).listenHost).toBe("192.168.1.5");
+        expect(AgentConfigSchema.parse({ listenHost: "fd00::5" }).listenHost).toBe("fd00::5");
+    });
+
+    it("refuses a host name", () => {
+        const parsed = AgentConfigSchema.safeParse({ listenHost: "dc1" });
+        expect(parsed.error?.issues.map((issue) => issue.path)).toEqual([["listenHost"]]);
     });
 });

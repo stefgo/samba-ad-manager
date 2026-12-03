@@ -458,6 +458,14 @@ export const AgentConfigSchema = z.looseObject({
         .min(1)
         .max(65535)
         .default(DEFAULT_AGENT_PORT),
+    /**
+     * The one address the local web server listens on, laid over by `SADM_CLIENT_HOST`.
+     * Absent: every interface. An IP address, v4 or v6, and no host name, which can resolve to
+     * several addresses; a value that is not one is refused, as a port that is not one is.
+     */
+    listenHost: z
+        .union([z.ipv4(), z.ipv6()], { error: "Must be an IPv4 or IPv6 address" })
+        .optional(),
     /** Accept a server certificate that does not validate, for registration and for the WebSocket alike. */
     allowSelfSignedCertificates: z.boolean().default(false),
     /** Serve the agent's own web server over TLS, for a server that dials it as `wss://`. */

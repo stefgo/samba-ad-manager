@@ -41,7 +41,7 @@ function pickLogLevel(value: unknown, source: string): string | undefined {
  * The raw file with the environment laid over it, ready for the schema.
  *
  * Two kinds of value are settled here rather than in the schema. The environment wins over
- * the file for the port and for where the server is, so a container can be set up without
+ * the file for the port, the address and for where the server is, so a container can be set up without
  * a config file. And the two tolerated settings --
  * `logLevel` and `allowSelfSignedCertificates` -- lose a wrong value with a warning here,
  * so the schema behind this can stay strict about everything it does see.
@@ -56,6 +56,12 @@ function prepare(raw: unknown): Record<string, unknown> {
     if (port) out.listenPort = port;
     // An empty `listenPort:` is a key the operator left blank, not a port of zero.
     if (out.listenPort === null || out.listenPort === "") delete out.listenPort;
+
+    // The address follows the port: the environment wins, and a blank value is no address.
+    const host = process.env.SADM_CLIENT_HOST?.trim();
+    if (host) out.listenHost = host;
+    if (typeof out.listenHost === "string") out.listenHost = out.listenHost.trim();
+    if (out.listenHost === null || out.listenHost === "") delete out.listenHost;
 
     // What a container is told through its environment instead of a mounted file: where
     // the server is, whether its certificate is checked, and whether its database may be fixed.

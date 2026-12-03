@@ -58,6 +58,12 @@ allowSelfSignedCertificates: false
 # the routes the server dials an agent without a serverUrl on.
 listenPort: 3021
 
+# The one IP address (IPv4 or IPv6) the agent's web server listens on, for a domain controller
+# that Samba serves on one interface only (`interfaces`, `bind interfaces only`). Unset (the
+# default): every interface. A host name is not accepted. A server that dials this agent must
+# then name this address. SADM_CLIENT_HOST wins over it.
+# listenHost: 192.168.1.5
+
 # Networks the server may dial this agent from: IPv4 addresses or networks in CIDR notation.
 # Empty (default) allows every address. Only for an agent the server dials.
 allowedNetworks: []
