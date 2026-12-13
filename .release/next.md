@@ -10,6 +10,14 @@ dev keeps the text; the stable release from main empties this file again.
 Nothing inside an HTML comment is published.
 -->
 
+### Bind the agent to one address
+
+An agent can now listen on one IP address of its domain controller instead of every
+interface -- for a domain controller that Samba serves on one interface only. Set
+`listenHost` in the agent's `config.yaml`, or `SADM_CLIENT_HOST`, to an IPv4 or IPv6 address;
+the variable wins over the file, as `SADM_CLIENT_PORT` does for the port. Without it nothing
+changes. A server that dials the agent has to name that address.
+
 ### Dependency updates
 
 - Locked dependencies refreshed to the newest versions their ranges allow

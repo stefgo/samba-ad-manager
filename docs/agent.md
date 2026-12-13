@@ -157,6 +157,7 @@ Nothing has to be configured beyond the two variables above. What can be:
 | `SADM_REGISTRATION_TOKEN`, `SADM_REGISTRATION_TOKEN_FILE` | The registration token. Read while the agent has no identity. |
 | `SADM_ALLOW_SELF_SIGNED` | `true` accepts a server certificate that does not validate. Better: name the CA in `NODE_EXTRA_CA_CERTS`, which Node reads itself. |
 | `SADM_CLIENT_PORT` | The port the agent listens on where it does (default 3021). |
+| `SADM_CLIENT_HOST` | The one IP address (IPv4 or IPv6) the agent listens on, instead of every interface — for a domain controller Samba serves on one interface only. A host name ends the start. |
 | `SADM_SUPERVISOR_SOCKET` | Where supervisord's socket is (default `/var/run/supervisor.sock`). Empty: there is none, and the programs are not read. |
 | `SADM_DBCHECK_ALLOW_FIX` | `true` lets the server have the agent [fix what the database check finds](#fixing-what-the-check-finds). Off by default; wins over `report.dbcheckAllowFix`. |
 | `SADM_CLIENT_DATA_DIR`, `SADM_CLIENT_CONFIG` | Where the identity and `config.yaml` are (default `/var/lib/samba/sadm-client`). |
