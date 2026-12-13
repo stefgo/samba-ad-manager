@@ -1,3 +1,42 @@
+## [1.1.0](https://github.com/stefgo/samba-ad-manager/compare/v1.0.1...v1.1.0) (2026-12-13)
+
+### Bind the agent to one address
+
+An agent can now listen on one IP address of its domain controller instead of every
+interface -- for a domain controller that Samba serves on one interface only. Set
+`listenHost` in the agent's `config.yaml`, or `SADM_CLIENT_HOST`, to an IPv4 or IPv6 address;
+the variable wins over the file, as `SADM_CLIENT_PORT` does for the port. Without it nothing
+changes. A server that dials the agent has to name that address.
+
+### Dependency updates
+
+- Locked dependencies refreshed to the newest versions their ranges allow
+- `dotenv` 17.4.2 → 18.0.10
+- `@fastify/static` 10.1.12 → 11.0.0
+- `node` image 22 → 26
+- `@stefgo/react-ui-components` 4.12.0 → 4.12.1
+
+The images are now built on Debian 13 (trixie). Node 26 needs `libatomic`, which the agent
+brings along: nothing has to be installed in a domain controller's image. An image that runs
+the agent's `bin/node` directly has to start it through `bin/sadm-client` instead.
+
+### Features
+
+* **client:** Listen on one configured address ([6271d03](https://github.com/stefgo/samba-ad-manager/commit/6271d03430e9b0390f3750a0813de79b85c13677))
+
+### Bug Fixes
+
+* **deps:** lock file maintenance ([#12](https://github.com/stefgo/samba-ad-manager/issues/12)) ([10eaf16](https://github.com/stefgo/samba-ad-manager/commit/10eaf16b54feeb8b3873f508c978c3e8f383e550))
+* **deps:** lock file maintenance ([#9](https://github.com/stefgo/samba-ad-manager/issues/9)) ([6be8626](https://github.com/stefgo/samba-ad-manager/commit/6be8626fe0537803fbeb5b6aeccd4a67cd0ef29f))
+* **deps:** update dependency @fastify/static to v11 ([#11](https://github.com/stefgo/samba-ad-manager/issues/11)) ([4ed297b](https://github.com/stefgo/samba-ad-manager/commit/4ed297b6972d25d7eb9755b535e836ac9cbbf127))
+* **deps:** update dependency @stefgo/react-ui-components to v4.12.1 ([#13](https://github.com/stefgo/samba-ad-manager/issues/13)) ([8175075](https://github.com/stefgo/samba-ad-manager/commit/8175075f9ba558408a80768632454fa7e9ed7453))
+* **deps:** update node.js to v26 ([#7](https://github.com/stefgo/samba-ad-manager/issues/7)) ([5becfd8](https://github.com/stefgo/samba-ad-manager/commit/5becfd8bb715eca976aa5479416cc2f6fbf5c24d))
+* **docker:** Ship libatomic with the agent and build on Debian 13 ([91baab7](https://github.com/stefgo/samba-ad-manager/commit/91baab74d8fa3afe4cb42ac4dc0039966138816b))
+
+### Dependencies
+
+* **deps:** bump minimatch from 11.0.9 to 11.0.13 ([#16](https://github.com/stefgo/samba-ad-manager/issues/16)) ([1497bcc](https://github.com/stefgo/samba-ad-manager/commit/1497bcc8287febc9109b6da7e8e6725569f34da8))
+
 ## [1.0.1](https://github.com/stefgo/samba-ad-manager/compare/v1.0.0...v1.0.1) (2026-11-14)
 
 ### Read the domain's status from elsewhere
