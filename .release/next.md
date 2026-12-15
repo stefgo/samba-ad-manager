@@ -20,6 +20,8 @@ Nothing inside an HTML comment is published.
 - **Forms in a dialog start in their first field**, ready to type — the name of a new user,
   group or OU, the new password, a DNS record's value. They were meant to, but the focus
   went to the × button instead.
+- **Adding members or groups takes Return.** In the search dialog, Return adds what is
+  ticked — from the search field as from a row. Space ticks a row.
 
 ### Dependency updates
 
