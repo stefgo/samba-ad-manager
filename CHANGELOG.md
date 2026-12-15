@@ -1,3 +1,30 @@
+## [1.2.0](https://github.com/stefgo/samba-ad-manager/compare/v1.1.0...v1.2.0) (2026-12-15)
+
+### Dialogs answer to Return
+
+- **Confirmations can be answered from the keyboard.** Return confirms a question where
+  nothing is lost, such as issuing a new agent token. Where something is deleted, disabled
+  or changed for good — deleting an object or a DNS record, disabling an account, removing
+  a member, fixing the database — focus starts on Cancel, so Return cancels and going ahead
+  takes Tab first. Before, every dialog put the focus on its × button, and Return closed it.
+- **Forms in a dialog start in their first field**, ready to type — the name of a new user,
+  group or OU, the new password, a DNS record's value. They were meant to, but the focus
+  went to the × button instead.
+- **Adding members or groups takes Return.** In the search dialog, Return adds what is
+  ticked — from the search field as from a row. Space ticks a row.
+
+### Dependency updates
+
+- `@stefgo/react-ui-components` 4.12.1 → 4.13.0
+
+### Features
+
+* Add the picked objects on Return in the object picker ([7737c62](https://github.com/stefgo/samba-ad-manager/commit/7737c62dce15acc3dc0fa7f0689b2a38b18c75f1))
+
+### Bug Fixes
+
+* **deps:** update dependency @stefgo/react-ui-components to v4.13.0 ([a880288](https://github.com/stefgo/samba-ad-manager/commit/a880288789a625db1d731cb6d63c1df4f94101d2))
+
 ## [1.1.0](https://github.com/stefgo/samba-ad-manager/compare/v1.0.1...v1.1.0) (2026-12-13)
 
 ### Bind the agent to one address
