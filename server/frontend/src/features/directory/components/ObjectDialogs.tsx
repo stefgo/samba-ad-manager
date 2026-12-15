@@ -279,6 +279,9 @@ export const ObjectPickerDialog = ({ title, types, confirmLabel, excludeGuids, o
                 ? current.filter((other) => other.guid !== object.guid)
                 : [...current, object],
         );
+    // What the primary button checks: something picked, and no request on its way.
+    const canPick = picked.length > 0 && !isRunning;
+    const pick = () => void run(() => onPick(picked));
 
     return (
         <Modal
@@ -287,6 +290,11 @@ export const ObjectPickerDialog = ({ title, types, confirmLabel, excludeGuids, o
             title={title}
             size="lg"
             closeOnOverlayClick={false}
+            // Return takes what is picked, from the search field as from a ticked row;
+            // Space ticks a row. It is no form, so the dialog has to be told.
+            onEnter={() => {
+                if (canPick) pick();
+            }}
             footer={
                 <>
                     <Button type="button" variant="secondary" onClick={onClose}>Cancel</Button>
@@ -295,7 +303,7 @@ export const ObjectPickerDialog = ({ title, types, confirmLabel, excludeGuids, o
                         variant="primary"
                         disabled={picked.length === 0}
                         isLoading={isRunning}
-                        onClick={() => void run(() => onPick(picked))}
+                        onClick={pick}
                     >
                         {confirmLabel}
                         {picked.length > 0 ? ` (${picked.length})` : ""}
