@@ -9,3 +9,7 @@ dev keeps the text; the stable release from main empties this file again.
 
 Nothing inside an HTML comment is published.
 -->
+
+### Dependency updates
+
+- `semver` 7.5.4 → 7.8.6
