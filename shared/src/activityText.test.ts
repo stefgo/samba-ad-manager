@@ -152,6 +152,13 @@ describe("activityMessage: changes to the directory", () => {
         );
     });
 
+    it("says when a change was made in part, or nobody knows whether it was", () => {
+        const members = { type: "group", name: "staff", members: 2, error: "The member is gone" };
+        expect(activityMessage(change("directory.members_added", { ...members, incomplete: "partial" }))).toBe("admin added 2 members to group staff (only in part)");
+        expect(activityMessage(change("directory.object_deleted", { incomplete: "unknown" }))).toBe("admin deleted user jdoe (outcome unknown)");
+        expect(activityDetail(change("directory.members_added", { ...members, incomplete: "partial" }))).toBe("The member is gone");
+    });
+
     it("gets by without the facts an older server left out", () => {
         expect(activityMessage(event("directory.user_created"))).toBe("Somebody created object ?");
     });

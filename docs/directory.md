@@ -60,6 +60,16 @@ Every change that was made is an event in the activity history: who made it, to 
 object, on which domain controller. A change the directory refused leaves no event — it
 did not happen. The events can be forwarded with a [webhook](webhooks.md).
 
+Two kinds of change are answered with an error and are an event all the same, a warning:
+
+- **Only in part.** Some changes take several steps: the members of a group are added one by
+  one, and a password is set before the flag that it has to be changed at the next logon. When a
+  later step is refused, the earlier ones stay. The message and the event name them. A member
+  that does not exist (any more) is noticed before the first one is added.
+- **Outcome unknown.** The change was sent, and the connection broke or the domain controller
+  took too long before it answered. It may have been made. SADM does not send it a second time;
+  look at the object before you try again.
+
 ## Read-only
 
 `directory.readOnly: true` in the server's `config.yaml` lets the directory be looked at and

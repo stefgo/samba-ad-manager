@@ -89,6 +89,12 @@ export const DirectoryConfigSchema = z
         caFile: z.string().trim().min(1).nullish(),
         /** Accept a certificate that does not validate. Off by default. */
         allowSelfSigned: z.boolean().default(false),
+        /**
+         * With `allowSelfSigned`: also send the password to a domain controller whose address was
+         * set in the dashboard, where nothing checks who answers. In this file only, like
+         * `readOnly`: a login of the dashboard sets the addresses, so it must not set this.
+         */
+        allowUnverifiedAddresses: z.boolean().default(false),
         timeoutMs: z.number().int().min(1000).max(120000).default(15000),
         /** Off: the domain controllers are measured, and no question about objects is answered. */
         enabled: z.boolean().default(true),

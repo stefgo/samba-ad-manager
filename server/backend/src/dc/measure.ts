@@ -26,7 +26,7 @@ import {
     type ReplicationNeighbour,
     type TlsCertificate,
 } from "@sadm/shared";
-import { DcConnections, dcHost, type DcLocation } from "./DcConnections.js";
+import { DcConnections, UNVERIFIED_ADDRESS, dcHost, type DcLocation } from "./DcConnections.js";
 import { DnsOperations } from "../dns/DnsOperations.js";
 import { attr, attrBytes, attrBytesAll, attrs, type DcLdap } from "./DcLdap.js";
 import { probeDns, probeZone } from "./probes/dns.js";
@@ -463,7 +463,9 @@ export async function measureDc(input: MeasureInput): Promise<MeasureOutput> {
 
     let domain: DcDomainView | null = null;
     let slow = input.slow;
-    if (DcConnections.canBind()) {
+    if (DcConnections.canBind() && !DcConnections.mayBind(dc)) {
+        fail("directory", UNVERIFIED_ADDRESS);
+    } else if (DcConnections.canBind()) {
         const ldap = DcConnections.for(dc);
         try {
             domain = await readDomainView(ldap, read.root);

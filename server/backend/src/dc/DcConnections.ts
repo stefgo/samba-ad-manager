@@ -14,6 +14,30 @@ export interface DcLocation {
 /** Where a domain controller is reached, or null when the directory names no host for it and none was set. */
 export const dcHost = (dc: DcLocation): string | null => dc.address || dc.dnsHostName || null;
 
+/** What of `directory` decides whether the password may go to a domain controller. */
+export interface BindPolicy {
+    allowSelfSigned: boolean;
+    allowUnverifiedAddresses: boolean;
+}
+
+/**
+ * Whether the bind password may be sent to where a domain controller is reached. Its address
+ * can be set by every login of the dashboard. With certificates checked that does no harm: the
+ * host has to present the domain controller's own. With `allowSelfSigned` nothing about the
+ * host is checked, and whoever set the address to a machine of theirs would be sent the
+ * password -- so there only a host the directory named is bound to, unless config.yaml says
+ * otherwise.
+ */
+export function mayBindTo(dc: Pick<DcLocation, "address" | "dnsHostName">, policy: BindPolicy): boolean {
+    if (!policy.allowSelfSigned || policy.allowUnverifiedAddresses) return true;
+    return !dc.address || dc.address.toLowerCase() === dc.dnsHostName?.toLowerCase();
+}
+
+/** Why it is not bound to, and what to do about it. */
+export const UNVERIFIED_ADDRESS =
+    "Its address was set by hand and its certificate is not checked (directory.allowSelfSigned), so the password is not sent there. " +
+    "Name its CA in directory.caFile and switch allowSelfSigned off, or set directory.allowUnverifiedAddresses: true in config.yaml";
+
 /**
  * The connections to the directory, one per domain controller, opened on demand and kept.
  *
@@ -68,10 +92,16 @@ export class DcConnections {
         return dc.address && dc.dnsHostName && dc.address !== dc.dnsHostName ? dc.dnsHostName : null;
     }
 
-    /** The kept, bound connection to a domain controller. Throws when it has no host. */
+    /** Whether this domain controller may be sent the password (`mayBindTo`). */
+    static mayBind(dc: DcLocation): boolean {
+        return mayBindTo(dc, directoryConfig);
+    }
+
+    /** The kept, bound connection to a domain controller. Throws when it has no host, or one the password must not go to. */
     static for(dc: DcLocation): DcLdap {
         const host = dcHost(dc);
         if (!host) throw new Error("The directory names no host for this domain controller, and no address is set");
+        if (!this.mayBind(dc)) throw new Error(UNVERIFIED_ADDRESS);
         const key = `${host}|${dc.dnsHostName ?? ""}`;
         const existing = this.bound.get(dc.id);
         if (existing?.key === key) return existing.ldap;

@@ -131,7 +131,7 @@ export const searchDirectory = (query: string, types: ("user" | "group" | "compu
 
 /**
  * Every change the directory offers. Each is a plain request; `useDirectoryChange` wraps
- * one so that everything read out of the directory is read again once it went through.
+ * one so that everything read out of the directory is read again afterwards.
  */
 export const directoryApi = {
     createUser: (input: CreateDirectoryUser) =>
@@ -173,12 +173,13 @@ export const directoryApi = {
 /**
  * Runs a change and has everything read out of the directory read again afterwards. All of
  * it rather than the one entry: a rename shows in the lists, in the groups the object is a
- * member of, and in the container it lives in.
+ * member of, and in the container it lives in. After a failure as well: part of the change may
+ * have been made, or all of it when only the answer was lost.
  */
 export function useDirectoryChange<TVariables, TResult>(change: (variables: TVariables) => Promise<TResult>) {
     const queryClient = useQueryClient();
     return useMutation({
         mutationFn: change,
-        onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.directory.all }),
+        onSettled: () => queryClient.invalidateQueries({ queryKey: queryKeys.directory.all }),
     });
 }

@@ -78,7 +78,10 @@ function directoryAction(event: ActivityRecord, verb: string, rest = ""): string
     const type = str(event, "type");
     const word = (type && OBJECT_WORDS[type]) ?? "object";
     const name = str(event, "name") ?? event.subject?.name ?? "?";
-    return `${actor} ${verb} ${word} ${name}${rest}`;
+    // Why, and how far it got, is the event's detail.
+    const incomplete = str(event, "incomplete");
+    const how = incomplete === "unknown" ? " (outcome unknown)" : incomplete === "partial" ? " (only in part)" : "";
+    return `${actor} ${verb} ${word} ${name}${rest}${how}`;
 }
 
 /** What a DNS record says, behind its name: ` A 192.0.2.10`. */

@@ -32,10 +32,13 @@ the day the first one is down.
 Put the account's password into `sadm-ldap-password.secret`, alone on one line.
 
 Samba's own certificates are self-signed, and the server refuses them unless told otherwise.
-Either collect the CA of every domain controller (`/var/lib/samba/private/tls/ca.pem` on
-each) in one PEM file and name it in `SADM_LDAP_CA_FILE`, or set
-`SADM_LDAP_ALLOW_SELF_SIGNED=true` — see [Security](security.md#the-certificates). A
-domain controller with a certificate from a public CA needs neither.
+Collect the CA of every domain controller (`/var/lib/samba/private/tls/ca.pem` on each) in one
+PEM file, mount it and name it in `SADM_LDAP_CA_FILE`. A domain controller with a certificate
+from a public CA needs no entry.
+
+To have a first look without that file, `SADM_LDAP_ALLOW_SELF_SIGNED=true` accepts any
+certificate. The password then goes to whoever answers in a domain controller's place — see
+[Security](security.md#the-certificates) — and an address set in the dashboard is not used to log in.
 
 ## 2. Start it
 

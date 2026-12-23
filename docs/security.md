@@ -56,7 +56,17 @@ them unless told otherwise:
 
 - `directory.caFile` — one PEM file with the CA of every domain controller
   (`/var/lib/samba/private/tls/ca.pem` on each), or
-- `directory.allowSelfSigned: true`, which accepts any certificate.
+- `directory.allowSelfSigned: true`, which accepts any certificate. Whoever can answer in a
+  domain controller's place, by its name in DNS or from its address, is then sent the bind
+  password in the clear. Use it to try SADM out, not to run it.
+
+With `allowSelfSigned`, the server does not bind to a domain controller whose address was
+[set in the dashboard](configuration.md#where-a-domain-controller-is-reached): every login can set
+one, and it could be that of any machine. Such a domain controller is still probed, and its page
+says under *Not Measured* that the password is not sent there. With checked certificates an
+address set by hand is safe, because the host has to present the domain controller's own.
+`directory.allowUnverifiedAddresses: true` lifts the restriction. Like `readOnly` it is read
+from `config.yaml` alone, and it lets every login of the dashboard obtain the password.
 
 A certificate from a public CA, such as Let's Encrypt, needs neither: the server trusts the
 public CAs that Node.js ships with, and `caFile` adds to them rather than replacing them. Domain controllers

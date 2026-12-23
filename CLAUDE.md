@@ -192,6 +192,8 @@ bundle without the backend, use `npm run preview -w server/frontend`.
 - `DirectoryService.change` is the one way a change to the directory is made: it picks the
   domain controller (the PDC emulator first), runs the change, and records who did what to
   which object in the activity. A new kind of change needs its `directory.*` activity kind.
+  A change is sent once (`DcLdap.write`, wrapped in `sent`): one made in part or without an
+  answer throws `UnfinishedChange`, which is a refusal to the caller and still recorded.
   The operations themselves are `directory/DirectoryOperations.ts`: every change reads the
   object first and refuses what is protected (`isCriticalSystemObject`, a domain
   controller's account, the account the server binds as), and checks `readOnly` itself —

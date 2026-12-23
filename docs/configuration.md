@@ -16,7 +16,8 @@ This page lists what is specific to SADM.
 | `bindDn` | `SADM_LDAP_BIND_DN` | — | The account the server binds as: a DN or `user@realm`. |
 | — | `SADM_LDAP_PASSWORD`, `SADM_LDAP_PASSWORD_FILE` | — | The password of `bindDn`. Environment only, never in `config.yaml`. |
 | `caFile` | `SADM_LDAP_CA_FILE` | — | One PEM file with the CA, or the certificates themselves, of every domain controller whose certificate no public CA issued. It adds to the public CAs the server trusts anyway, so a domain controller with a certificate from Let's Encrypt is accepted next to it. |
-| `allowSelfSigned` | `SADM_LDAP_ALLOW_SELF_SIGNED` | `false` | Accept a certificate that cannot be verified. |
+| `allowSelfSigned` | `SADM_LDAP_ALLOW_SELF_SIGNED` | `false` | Accept a certificate that cannot be verified. Prefer `caFile`, see [Security](security.md#the-certificates). |
+| `allowUnverifiedAddresses` | — | `false` | Only matters with `allowSelfSigned`: also send the password to a domain controller whose address was set in the dashboard. See [Security](security.md#the-certificates) for what that gives away. |
 | `timeoutMs` | — | `15000` | |
 | `enabled` | — | `true` | `false`: the domain controllers are measured, and no object of the directory is shown. |
 | `readOnly` | — | `false` | `true`: objects can be looked at, and none is changed. An agent is not asked to [fix its database](agent.md#fixing-what-the-check-finds) either. |
@@ -25,8 +26,9 @@ Without `urls`, `bindDn` and the password the server starts, serves the dashboar
 measures nothing. It says so in its log, and the dashboard says that the directory is not
 configured.
 
-`enabled` and `readOnly` are read from the file alone, and no page of the dashboard sets
-them. That is on purpose: whoever gets hold of a login of SADM cannot switch writing back on.
+`enabled`, `readOnly` and `allowUnverifiedAddresses` are read from the file alone, and no page of
+the dashboard sets them. That is on purpose: whoever gets hold of a login of SADM cannot switch
+writing back on, or have the password sent elsewhere.
 
 There is one account and one CA file for the whole domain, not one per domain controller.
 
@@ -35,7 +37,9 @@ There is one account and one CA file for the whole domain, not one per domain co
 By the DNS name the directory gives it, on the standard ports. Where that name does not
 resolve from the server, set an address on the domain controller's page (*Set address*): a
 host name or an IP address. Its certificate is still checked against its name in the
-directory, or against one of the [central names](#central-names).
+directory, or against one of the [central names](#central-names). With `allowSelfSigned` there is
+no such check, and a domain controller with an address set here is not bound to: it is probed,
+and neither measured in full nor used to read or change the directory.
 
 ### Central names
 

@@ -18,6 +18,7 @@ optionally, a list of event kinds. Its body is a JSON template of your own.
 | `directory.computer_updated`, `directory.ou_created`, `directory.ou_updated` | info | |
 | `directory.object_moved`, `directory.object_renamed`, `directory.object_deleted` | info | Any object. |
 | `directory.dns_record_created`, `directory.dns_record_updated`, `directory.dns_record_deleted` | info | A [DNS record](dns.md). |
+| any `directory.…` of the above | warning | The change was made [only in part, or nobody knows whether it was](directory.md#the-record-of-changes): `data.incomplete` is `partial` or `unknown`, and `data.error` says why. |
 | `dc.discovered` | info | The directory lists a domain controller for the first time. |
 | `dc.removed` | warning | The directory no longer lists one. |
 | `agent.registered` | info | An [agent](agent.md) registered for a domain controller. `data` carries `connectionMode` and `hostname`, and `reregistered: true` when it took the place of the agent the domain controller had. |

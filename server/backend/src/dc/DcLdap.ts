@@ -26,6 +26,17 @@ export interface DcLdapOptions {
 }
 
 /**
+ * A change was sent and no answer came back: the connection broke, or the wait ran out. The
+ * directory may have made the change or not, and only looking at the object tells.
+ */
+export class OutcomeUnknownError extends Error {
+    constructor(cause: unknown) {
+        super(cause instanceof Error ? cause.message : String(cause), { cause });
+        this.name = "OutcomeUnknownError";
+    }
+}
+
+/**
  * A connection to the directory of one domain controller, over LDAPS.
  *
  * Kept open and bound once. Whoever needs the directory goes through `withClient`, which
@@ -99,7 +110,8 @@ export class DcLdap {
 
     /**
      * Runs `work` on the open connection. A failure that is the connection's -- not the
-     * directory's answer to the request -- is retried once on a fresh one.
+     * directory's answer to the request -- is retried once on a fresh one. For reading only:
+     * a change goes through `write`.
      */
     async withClient<T>(work: (client: Client) => Promise<T>): Promise<T> {
         const first = await this.connection();
@@ -110,6 +122,25 @@ export class DcLdap {
             logger.debug({ err, url: this.options.url }, "The directory connection was lost; opening a new one");
             await this.reset();
             return work(await this.connection());
+        }
+    }
+
+    /**
+     * Sends one change, and never twice: where no answer comes back the directory may have made
+     * it all the same, and a second attempt would answer "exists already" to somebody whose
+     * change went through. So a small read, which may be repeated, first finds out whether the
+     * kept connection still is one.
+     */
+    private async write(work: (client: Client) => Promise<void>): Promise<void> {
+        await this.withClient((client) => client.search("", { scope: "base", attributes: ["1.1"] }));
+        const client = await this.connection();
+        try {
+            await work(client);
+        } catch (err) {
+            // The directory's own answer, or a request that could not even be put together.
+            if (ldapCode(err) !== null || err instanceof TypeError || err instanceof RangeError) throw err;
+            await this.reset();
+            throw new OutcomeUnknownError(err);
         }
     }
 
@@ -131,7 +162,7 @@ export class DcLdap {
                 ? new Attribute({ type, values: [value] })
                 : new Attribute({ type, values: Array.isArray(value) ? value : [value] }),
         );
-        return this.withClient((client) => client.add(dn, list));
+        return this.write((client) => client.add(dn, list));
     }
 
     /** The first page of a search and no more: for a picker, which shows a handful of hits. */
@@ -145,17 +176,17 @@ export class DcLdap {
     }
 
     modify(dn: string, changes: Change[]): Promise<void> {
-        return this.withClient((client) => client.modify(dn, changes));
+        return this.write((client) => client.modify(dn, changes));
     }
 
     /** Renames or moves: `newDn` is the new first RDN, optionally followed by the new parent. */
     modifyDn(dn: string, newDn: string): Promise<void> {
-        return this.withClient((client) => client.modifyDN(dn, newDn));
+        return this.write((client) => client.modifyDN(dn, newDn));
     }
 
     /** Deletes an entry. With `tree`, what lives below it goes along; without, the directory refuses an entry that has any (LDAP 66). */
     del(dn: string, { tree = false }: { tree?: boolean } = {}): Promise<void> {
-        return this.withClient((client) => client.del(dn, tree ? new Control(TREE_DELETE_OID, { critical: true }) : undefined));
+        return this.write((client) => client.del(dn, tree ? new Control(TREE_DELETE_OID, { critical: true }) : undefined));
     }
 
     /** The one entry at `dn`, or null when there is none. */

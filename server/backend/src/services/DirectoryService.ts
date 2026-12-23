@@ -1,8 +1,8 @@
 import type { ActivityKind, DirectoryChanged } from "@sadm/shared";
 import { directoryConfig } from "../config/AppConfig.js";
-import { DcConnections } from "../dc/DcConnections.js";
+import { DcConnections, type DcLocation } from "../dc/DcConnections.js";
 import { ldapCode } from "../dc/DcLdap.js";
-import { DirectoryError } from "../directory/DirectoryError.js";
+import { DirectoryError, UnfinishedChange } from "../directory/DirectoryError.js";
 import { DirectoryOperations } from "../directory/DirectoryOperations.js";
 import { DnsOperations, type DnsChanged } from "../dns/DnsOperations.js";
 import { DomainControllerRepository, type DomainControllerRow } from "../repositories/DomainControllerRepository.js";
@@ -13,6 +13,8 @@ import { DcHealthService } from "./DcHealthService.js";
 export interface Actor {
     username: string;
 }
+
+const locationOf = (row: DomainControllerRow): DcLocation => ({ id: row.id, dnsHostName: row.dns_host_name, address: row.address });
 
 /** Why the directory cannot be used right now; null when it can. */
 export type DirectoryUnavailable = "not-configured" | "disabled" | "unreachable";
@@ -47,7 +49,7 @@ export class DirectoryService {
 
     /** The domain controllers that can be asked, the PDC emulator first, then by name. */
     private static candidates(): DomainControllerRow[] {
-        const rows = DomainControllerRepository.findAll().filter((row) => this.answers(row));
+        const rows = DomainControllerRepository.findAll().filter((row) => this.answers(row) && DcConnections.mayBind(locationOf(row)));
         const isPdc = (row: DomainControllerRow) =>
             DcHealthService.get(row.id)?.domain?.fsmo?.pdc?.toUpperCase() === row.name.toUpperCase();
         return [...rows].sort((a, b) => Number(isPdc(b)) - Number(isPdc(a)) || a.name.localeCompare(b.name));
@@ -78,8 +80,7 @@ export class DirectoryService {
                 throw new DirectoryError("unavailable", "No domain controller's directory answers");
         }
         const [dc] = this.candidates();
-        const location = { id: dc.id, dnsHostName: dc.dns_host_name, address: dc.address };
-        const ldap = DcConnections.for(location);
+        const ldap = DcConnections.for(locationOf(dc));
         // A connection that was replaced -- its address changed -- takes its operations with it.
         const key = ldap.url;
         let entry = this.operations.get(dc.id);
@@ -124,7 +125,8 @@ export class DirectoryService {
     /**
      * A change to the directory, recorded once it is made: who made it, to which object, on
      * which domain controller. A change the directory refuses leaves no record -- it did
-     * not happen.
+     * not happen. One that was made in part, or whose answer never came, is answered as a
+     * failure and recorded all the same (`UnfinishedChange`).
      */
     static async change<T extends DirectoryChanged>(
         actor: Actor,
@@ -140,6 +142,7 @@ export class DirectoryService {
         try {
             changed = await work(operations);
         } catch (err) {
+            if (err instanceof UnfinishedChange) this.recordUnfinished(actor, kind, dc, err, facts);
             throw this.refusal(err);
         }
         this.record(actor, kind, dc, changed, facts);
@@ -159,17 +162,27 @@ export class DirectoryService {
         try {
             changed = await work(dns);
         } catch (err) {
+            if (err instanceof UnfinishedChange) this.recordUnfinished(actor, kind, dc, err, this.dnsFacts(err.changed as DnsChanged));
             throw this.refusal(err);
         }
-        const { zone, record, was } = changed;
-        if (!changed.unchanged) this.record(actor, kind, dc, changed, { zone, record, ...(was ? { was } : {}) });
+        if (!changed.unchanged) this.record(actor, kind, dc, changed, this.dnsFacts(changed));
         return changed;
     }
 
-    private static record(actor: Actor, kind: ActivityKind, dc: DomainControllerRow, changed: DirectoryChanged, facts: Record<string, unknown>): void {
+    private static dnsFacts({ zone, record, was }: DnsChanged): Record<string, unknown> {
+        return { zone, record, ...(was ? { was } : {}) };
+    }
+
+    private static recordUnfinished(actor: Actor, kind: ActivityKind, dc: DomainControllerRow, err: UnfinishedChange, facts: Record<string, unknown>): void {
+        // What was made in full, and only could not be read back, is a change like any other.
+        const how = err.state === "made" ? {} : { incomplete: err.state, error: err.message };
+        this.record(actor, kind, dc, err.changed, { ...facts, ...err.facts, ...how }, err.state === "made" ? "info" : "warning");
+    }
+
+    private static record(actor: Actor, kind: ActivityKind, dc: DomainControllerRow, changed: DirectoryChanged, facts: Record<string, unknown>, level: "info" | "warning" = "info"): void {
         ActivityService.record({
             kind,
-            level: "info",
+            level,
             dcId: dc.id,
             subject: { dn: changed.dn, name: changed.name },
             data: { actor: actor.username, name: changed.name, type: changed.type, dcName: dc.name, ...facts },

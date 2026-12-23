@@ -25,7 +25,7 @@ import {
 } from "@sadm/shared";
 import { addValues, attr, attrBytes, attrBytesAll, attrs, deleteValues, ldapCode, replace, type DcLdap } from "../dc/DcLdap.js";
 import { DirectoryError } from "../directory/DirectoryError.js";
-import { directoryError, notFound } from "../directory/DirectoryOperations.js";
+import { directoryError, notFound, sent } from "../directory/DirectoryOperations.js";
 import { dcHostNameSet, isDeletableRecord, isProtectedNode, isProtectedRecord, type DomainControllerNames } from "./dnsProtection.js";
 import { decodeDnsRecord, encodeDnsRecord, isoOfDnsTimestamp, staticHead, type DnsRecordHead } from "./dnsRecord.js";
 
@@ -458,19 +458,20 @@ export class DnsOperations {
 
         const dn = node?.dn ?? `DC=${escapeRdnValue(name)},${zone.dn}`;
         const value = this.encode(await this.raiseSerial(zone.dn, zoneName), ttl, record);
+        const change = this.changed(zoneName, { dn, name }, record);
         try {
             if (!node) {
-                await this.ldap.add(dn, { objectClass: ["top", "dnsNode"], dnsRecord: value });
+                await sent(change, this.ldap.add(dn, { objectClass: ["top", "dnsNode"], dnsRecord: value }));
             } else if (isTombstoned(node) || alive.length === 0) {
                 // A name that was deleted, kept until the directory forgets it: it comes back with this one record.
-                await this.ldap.modify(dn, [replace("dnsRecord", [value]), replace("dNSTombstoned", ["FALSE"])]);
+                await sent(change, this.ldap.modify(dn, [replace("dnsRecord", [value]), replace("dNSTombstoned", ["FALSE"])]));
             } else {
-                await this.ldap.modify(dn, [addValues("dnsRecord", [value])]);
+                await sent(change, this.ldap.modify(dn, [addValues("dnsRecord", [value])]));
             }
         } catch (err) {
             throw directoryError(err, "name");
         }
-        return this.changed(zoneName, { dn, name }, record);
+        return change;
     }
 
     /** The record of a name that says what `old` says; a `not-found` refusal when there is none (any more). */
@@ -518,15 +519,16 @@ export class DnsOperations {
         }
 
         const value = this.encode(await this.raiseSerial(zone.dn, zoneName), ttl, record);
+        const change = this.changed(zoneName, { dn: node.dn, name }, record, existing.data);
         try {
-            await this.ldap.modify(node.dn, [deleteValues("dnsRecord", [Buffer.from(existing.bytes)]), addValues("dnsRecord", [value])]);
+            await sent(change, this.ldap.modify(node.dn, [deleteValues("dnsRecord", [Buffer.from(existing.bytes)]), addValues("dnsRecord", [value])]));
         } catch (err) {
             if (ldapCode(err) === NO_SUCH_ATTRIBUTE) {
                 throw new DirectoryError("conflict", "The record was changed by somebody else meanwhile; nothing was written");
             }
             throw directoryError(err, "name");
         }
-        return this.changed(zoneName, { dn: node.dn, name }, record, existing.data);
+        return change;
     }
 
     /** One record of a name removed, and the name with it when it was the last. */
@@ -547,12 +549,13 @@ export class DnsOperations {
         }
 
         await this.raiseSerial(zone.dn, zoneName);
+        const change = this.changed(zoneName, { dn: node.dn, name }, existing.data);
         try {
             // Every value of the attribute, not only the ones that read as records: a name is not removed over one this server does not understand.
             if (all.length === 1 && attrBytesAll(node, "dnsRecord").length === 1) {
-                await this.ldap.del(node.dn);
+                await sent(change, this.ldap.del(node.dn));
             } else {
-                await this.ldap.modify(node.dn, [deleteValues("dnsRecord", [Buffer.from(existing.bytes)])]);
+                await sent(change, this.ldap.modify(node.dn, [deleteValues("dnsRecord", [Buffer.from(existing.bytes)])]));
             }
         } catch (err) {
             if (ldapCode(err) === NO_SUCH_ATTRIBUTE) {
@@ -560,6 +563,6 @@ export class DnsOperations {
             }
             throw directoryError(err, "name");
         }
-        return this.changed(zoneName, { dn: node.dn, name }, existing.data);
+        return change;
     }
 }

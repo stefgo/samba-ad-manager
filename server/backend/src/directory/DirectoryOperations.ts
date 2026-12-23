@@ -37,8 +37,8 @@ import {
     type UpdateGroup,
     type UpdateOu,
 } from "@sadm/shared";
-import { addValues, attr, attrBytes, attrs, deleteValues, ldapCode, replace, type DcLdap } from "../dc/DcLdap.js";
-import { DirectoryError } from "./DirectoryError.js";
+import { addValues, attr, attrBytes, attrs, deleteValues, ldapCode, replace, OutcomeUnknownError, type DcLdap } from "../dc/DcLdap.js";
+import { DirectoryError, UnfinishedChange } from "./DirectoryError.js";
 
 const BINARY = ["objectGUID", "objectSid"];
 
@@ -230,6 +230,24 @@ export function directoryError(err: unknown, what: string): DirectoryError {
             return new DirectoryError("failed", `The directory could not be reached: ${detail}`);
         default:
             return new DirectoryError("failed", `The directory refused (LDAP ${code}): ${detail}`);
+    }
+}
+
+/**
+ * Sends one change to `target`. When no answer comes back, the refusal says that it may have been
+ * made, and carries what it was about for the record of it.
+ */
+export async function sent<T extends DirectoryChanged>(target: T, work: Promise<void>): Promise<void> {
+    try {
+        await work;
+    } catch (err) {
+        if (!(err instanceof OutcomeUnknownError)) throw err;
+        throw new UnfinishedChange(
+            "unknown",
+            target,
+            "unavailable",
+            `The directory did not answer, so it is not known whether the change to ${target.name} was made. Look at it before you try again (${err.message})`,
+        );
     }
 }
 
@@ -553,11 +571,20 @@ export class DirectoryOperations {
         }
     }
 
-    /** What was just created at `dn`, read back: its GUID is the directory's to give. */
-    private async createdAt(dn: string): Promise<Created> {
-        const entry = await this.ldap.read(dn, REF_ATTRIBUTES, { explicitBufferAttributes: BINARY });
-        if (!entry) throw new DirectoryError("failed", "The object was created, but could not be read back");
-        return { ...changed(entry), guid: guidOf(entry) };
+    /**
+     * Creates `target` and reads it back: its GUID is the directory's to give. An object that is
+     * there and could not be read back was created all the same.
+     */
+    private async create(target: Changed, attributes: Record<string, string | string[] | Buffer>): Promise<Created> {
+        await sent(target, this.ldap.add(target.dn, attributes));
+        let reason = "it is not there yet";
+        try {
+            const entry = await this.ldap.read(target.dn, REF_ATTRIBUTES, { explicitBufferAttributes: BINARY });
+            if (entry) return { ...changed(entry), guid: guidOf(entry) };
+        } catch (err) {
+            reason = err instanceof Error ? err.message : String(err);
+        }
+        throw new UnfinishedChange("made", target, "failed", `${target.name} was created, but could not be read back (${reason})`);
     }
 
     /** One `replace` per attribute that is named: a value sets it, `null` removes it. */
@@ -600,8 +627,7 @@ export class DirectoryOperations {
             for (const [name, value] of Object.entries(optional)) if (value) attributes[name] = value;
             if (input.mustChangePassword) attributes.pwdLastSet = "0";
 
-            await this.ldap.add(dn, attributes);
-            return this.createdAt(dn);
+            return await this.create({ dn, name: input.accountName, type: "user" }, attributes);
         } catch (err) {
             throw directoryError(err, "user");
         }
@@ -628,7 +654,7 @@ export class DirectoryOperations {
             if (changes.accountExpires !== undefined) {
                 modifications.push(replace("accountExpires", [isoToFileTime(changes.accountExpires)]));
             }
-            if (modifications.length > 0) await this.ldap.modify(entry.dn, modifications);
+            if (modifications.length > 0) await sent(changed(entry), this.ldap.modify(entry.dn, modifications));
             return changed(entry);
         } catch (err) {
             throw directoryError(err, "user");
@@ -643,20 +669,32 @@ export class DirectoryOperations {
         this.assertWritable();
         const entry = await this.typedEntry(guid, "user", ["objectGUID", "objectClass"]);
         try {
-            await this.ldap.modify(entry.dn, [replace("unicodePwd", [Buffer.from(encodeUnicodePwd(password))])]);
-            // 0: has to be changed at the next logon. -1: set just now.
-            await this.ldap.modify(entry.dn, [replace("pwdLastSet", [mustChangePassword ? "0" : "-1"])]);
-            return changed(entry);
+            await sent(changed(entry), this.ldap.modify(entry.dn, [replace("unicodePwd", [Buffer.from(encodeUnicodePwd(password))])]));
         } catch (err) {
             throw directoryError(err, "user");
         }
+        try {
+            // A request of its own: an account may be allowed the one attribute and not the other.
+            // 0: has to be changed at the next logon. -1: set just now.
+            await this.ldap.modify(entry.dn, [replace("pwdLastSet", [mustChangePassword ? "0" : "-1"])]);
+        } catch (err) {
+            const refused = directoryError(err, "user");
+            throw new UnfinishedChange(
+                "partial",
+                changed(entry),
+                refused.code,
+                `The password was set, but not whether it has to be changed at the next logon. ${refused.message}`,
+                { mustChangePassword: null },
+            );
+        }
+        return changed(entry);
     }
 
     async unlockUser({ guid }: { guid: string }): Promise<Changed> {
         this.assertWritable();
         const entry = await this.typedEntry(guid, "user", ["objectGUID", "objectClass"]);
         try {
-            await this.ldap.modify(entry.dn, [replace("lockoutTime", ["0"])]);
+            await sent(changed(entry), this.ldap.modify(entry.dn, [replace("lockoutTime", ["0"])]));
             return changed(entry);
         } catch (err) {
             throw directoryError(err, "user");
@@ -676,9 +714,10 @@ export class DirectoryOperations {
             // Switching an account on is never what breaks a domain; switching the wrong one off is.
             if (!enabled) this.assertNotProtected(entry, await this.protectedGuids(), "disabled");
             const uac = parseUac(attr(entry, "userAccountControl"));
-            await this.ldap.modify(entry.dn, [
-                replace("userAccountControl", [String(withUacFlag(uac, UAC.ACCOUNT_DISABLE, !enabled))]),
-            ]);
+            await sent(
+                changed(entry),
+                this.ldap.modify(entry.dn, [replace("userAccountControl", [String(withUacFlag(uac, UAC.ACCOUNT_DISABLE, !enabled))])]),
+            );
             return changed(entry);
         } catch (err) {
             throw directoryError(err, "account");
@@ -697,8 +736,7 @@ export class DirectoryOperations {
             };
             if (input.description) attributes.description = input.description;
             if (input.mail) attributes.mail = input.mail;
-            await this.ldap.add(dn, attributes);
-            return this.createdAt(dn);
+            return await this.create({ dn, name: input.name, type: "group" }, attributes);
         } catch (err) {
             throw directoryError(err, "group");
         }
@@ -709,7 +747,7 @@ export class DirectoryOperations {
         const entry = await this.typedEntry(guid, "group", ["objectGUID", "objectClass"]);
         try {
             const modifications = this.textChanges(changes, { description: "description", mail: "mail" });
-            if (modifications.length > 0) await this.ldap.modify(entry.dn, modifications);
+            if (modifications.length > 0) await sent(changed(entry), this.ldap.modify(entry.dn, modifications));
             return changed(entry);
         } catch (err) {
             throw directoryError(err, "group");
@@ -719,35 +757,46 @@ export class DirectoryOperations {
     /**
      * Adds to or removes from a group, one member at a time: a member that is one already --
      * or is none -- is not a failure of the others, and a single modification with all of
-     * them would be refused as a whole.
+     * them would be refused as a whole. Every member is looked up before the first is changed,
+     * so one that does not exist changes nothing.
      */
     private async changeMembers(guid: string, members: string[], add: boolean): Promise<Changed> {
         this.assertWritable();
         const group = await this.typedEntry(guid, "group", ["objectGUID", "objectClass"]);
-        try {
-            for (const member of members) {
-                const entry = await this.entryByGuid(member, ["objectGUID", "objectClass"], "member");
-                try {
-                    await this.ldap.modify(group.dn, [add ? addValues("member", [entry.dn]) : deleteValues("member", [entry.dn])]);
-                } catch (err) {
-                    const code = ldapCode(err);
-                    // 68: a member already. 16 / 53: not a member -- or one by its primary group,
-                    // which is not a membership this attribute holds.
-                    if (add && code === 68) continue;
-                    if (!add && code === 16) continue;
-                    if (!add && code === 53) {
-                        throw new DirectoryError(
-                            "invalid",
-                            `${rdnValue(entry.dn) ?? "A member"} cannot be removed: this is its primary group, or it is no member`,
-                        );
-                    }
-                    throw err;
-                }
+        const entries: Entry[] = [];
+        for (const member of members) entries.push(await this.entryByGuid(member, ["objectGUID", "objectClass"], "member"));
+
+        const done: string[] = [];
+        for (const entry of entries) {
+            try {
+                await sent(
+                    changed(group),
+                    this.ldap.modify(group.dn, [add ? addValues("member", [entry.dn]) : deleteValues("member", [entry.dn])]),
+                );
+                done.push(toRef(entry).name);
+            } catch (err) {
+                const code = ldapCode(err);
+                // 68: a member already. 16 / 53: not a member -- or one by its primary group,
+                // which is not a membership this attribute holds.
+                if (add && code === 68) continue;
+                if (!add && code === 16) continue;
+                const refused =
+                    !add && code === 53
+                        ? new DirectoryError(
+                              "invalid",
+                              `${rdnValue(entry.dn) ?? "A member"} cannot be removed: this is its primary group, or it is no member`,
+                          )
+                        : directoryError(err, "group");
+                const unknown = refused instanceof UnfinishedChange;
+                if (done.length === 0 && !unknown) throw refused;
+                const before = done.length > 0 ? ` Already ${add ? "added" : "removed"}: ${done.join(", ")}` : "";
+                throw new UnfinishedChange(unknown ? "unknown" : "partial", changed(group), refused.code, `${refused.message}.${before}`.trim(), {
+                    // The one nobody knows about counts: it may be a member now.
+                    members: done.length + (unknown ? 1 : 0),
+                });
             }
-            return changed(group);
-        } catch (err) {
-            throw directoryError(err, "group");
         }
+        return changed(group);
     }
 
     addMembers({ guid, members }: { guid: string; members: string[] }) {
@@ -763,7 +812,7 @@ export class DirectoryOperations {
         const entry = await this.typedEntry(guid, "computer", ["objectGUID", "objectClass"]);
         try {
             const modifications = this.textChanges(changes, { description: "description" });
-            if (modifications.length > 0) await this.ldap.modify(entry.dn, modifications);
+            if (modifications.length > 0) await sent(changed(entry), this.ldap.modify(entry.dn, modifications));
             return changed(entry);
         } catch (err) {
             throw directoryError(err, "computer");
@@ -777,8 +826,7 @@ export class DirectoryOperations {
             const dn = `OU=${escapeRdnValue(input.name)},${input.parentDn}`;
             const attributes: Record<string, string | string[]> = { objectClass: ["top", "organizationalUnit"] };
             if (input.description) attributes.description = input.description;
-            await this.ldap.add(dn, attributes);
-            return this.createdAt(dn);
+            return await this.create({ dn, name: input.name, type: "ou" }, attributes);
         } catch (err) {
             throw directoryError(err, "organizational unit");
         }
@@ -789,7 +837,7 @@ export class DirectoryOperations {
         const entry = await this.typedEntry(guid, "ou", ["objectGUID", "objectClass"]);
         try {
             const modifications = this.textChanges(changes, { description: "description" });
-            if (modifications.length > 0) await this.ldap.modify(entry.dn, modifications);
+            if (modifications.length > 0) await sent(changed(entry), this.ldap.modify(entry.dn, modifications));
             return changed(entry);
         } catch (err) {
             throw directoryError(err, "organizational unit");
@@ -825,7 +873,7 @@ export class DirectoryOperations {
             if (isDnWithin(target, entry.dn)) {
                 throw new DirectoryError("invalid", "An organizational unit cannot be moved into itself");
             }
-            await this.ldap.modifyDn(entry.dn, `${this.firstRdn(entry.dn)},${target}`);
+            await sent(changed(entry), this.ldap.modifyDn(entry.dn, `${this.firstRdn(entry.dn)},${target}`));
             return changed(entry);
         } catch (err) {
             throw directoryError(err, "object");
@@ -837,7 +885,7 @@ export class DirectoryOperations {
         const entry = await this.changeable(guid, "renamed");
         try {
             const type = this.firstRdn(entry.dn).split("=")[0];
-            await this.ldap.modifyDn(entry.dn, `${type}=${escapeRdnValue(name)}`);
+            await sent(changed(entry), this.ldap.modifyDn(entry.dn, `${type}=${escapeRdnValue(name)}`));
             return changed(entry);
         } catch (err) {
             throw directoryError(err, "object");
@@ -888,7 +936,7 @@ export class DirectoryOperations {
             const type = typeOf(entry);
             const descendants = type === "user" || type === "computer" ? await this.descendants(entry.dn) : [];
             this.assertOwnSubobjects(descendants, await this.protectedGuids());
-            await this.ldap.del(entry.dn, { tree: descendants.length > 0 });
+            await sent(changed(entry), this.ldap.del(entry.dn, { tree: descendants.length > 0 }));
             return changed(entry);
         } catch (err) {
             throw directoryError(err, "object");

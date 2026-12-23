@@ -77,8 +77,13 @@ directory:
     caFile:
     # Accept a certificate that cannot be verified (default: false). The connections carry
     # the bind password and every password set through SADM. Override with
-    # SADM_LDAP_ALLOW_SELF_SIGNED=true.
+    # SADM_LDAP_ALLOW_SELF_SIGNED=true. Whoever answers in a domain controller's place then gets
+    # that password: prefer caFile.
     allowSelfSigned: false
+    # Only with allowSelfSigned: also send the password to a domain controller whose address was
+    # set in the dashboard (default: false). Every login there can set one, to any machine. Read
+    # from this file only, like readOnly.
+    allowUnverifiedAddresses: false
     # Milliseconds to wait for the directory (default: 15000).
     timeoutMs: 15000
     # false: the domain controllers are measured, and no question about objects is answered.
