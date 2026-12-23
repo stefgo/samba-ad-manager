@@ -1,7 +1,8 @@
 # Configuration
 
 The server reads one `config.yaml` and checks it on every start: a value of the wrong type
-or format stops the process with a log line that names the field. The annotated example is
+or format stops the process with a log line that names the field, a syntax error with one that
+names the line. The annotated example is
 the reference —
 [`server/config.example.yaml`](https://github.com/stefgo/samba-ad-manager/blob/main/server/config.example.yaml).
 This page lists what is specific to SADM.

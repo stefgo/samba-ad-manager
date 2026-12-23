@@ -2,6 +2,7 @@ import path from "path";
 import fs from "fs";
 import { fileURLToPath } from "url";
 import YAML from "yaml";
+import { configSyntaxIssue } from "@sadm/shared";
 import { logger } from "./logger.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -33,9 +34,11 @@ let contents: unknown = null;
  * is no file -- which is not an error: a fresh container has none, and registration creates
  * it.
  *
- * A file that exists but cannot be read or parsed answers null as well, with the reason
- * logged. Refusing to start would be the worse failure: the web UI, the one place the
- * operator could fix it from, is the thing that would not come up.
+ * A file that cannot be read answers null as well, with the reason logged. One with a syntax
+ * error ends the start, like a value of the wrong type does: the parser hands out what it
+ * could still read, so the agent would run without a setting -- `allowedNetworks`, say -- that
+ * the operator wrote down. The web UI is no way to repair it: it only stores the server's
+ * address, and a document with errors cannot be written back.
  *
  * Every accessor below goes through this, so the file is read whichever module asks first
  * and no import order has to be arranged by hand.
@@ -48,12 +51,25 @@ export function load(): unknown {
         logger.info("No config.yaml found. Using defaults.");
         return contents;
     }
+    let text: string;
     try {
-        doc = YAML.parseDocument(fs.readFileSync(CONFIG_PATH, "utf-8"));
-        contents = doc.toJS() ?? null;
+        text = fs.readFileSync(CONFIG_PATH, "utf-8");
     } catch (err) {
         logger.error({ err, path: CONFIG_PATH }, "Failed to load config.yaml");
-        doc = new YAML.Document({});
+        return contents;
+    }
+    doc = YAML.parseDocument(text);
+    let issue = configSyntaxIssue(doc.errors);
+    if (!issue) {
+        try {
+            contents = doc.toJS() ?? null;
+        } catch {
+            issue = "an alias (*name) refers to nothing; a value that starts with * needs quotes";
+        }
+    }
+    if (issue) {
+        logger.fatal({ path: CONFIG_PATH }, `Invalid config.yaml -- ${issue}`);
+        process.exit(1);
     }
     return contents;
 }
