@@ -19,3 +19,7 @@ A click beside a form closed it, and everything typed into it was gone. Forms no
 - Selecting text in a field and letting go of the mouse beside the dialog closed it.
 - When a confirmation and the dialog below it closed at the same moment, the page behind could no
   longer be scrolled until it was reloaded.
+
+### Dependency updates
+
+- `@fontsource-variable/inter` 5.3.2 → 6.0.0
